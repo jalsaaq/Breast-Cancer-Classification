@@ -1,84 +1,92 @@
 # Breast Cancer Classification
 
-A machine learning project that classifies breast tumours as **malignant (M)** or **benign (B)** from measurements of cell nuclei. It compares three models, **Logistic Regression**, **Perceptron** and **Support Vector Machine (SVM)**. The SVM reached **97.4% test accuracy**.
+Binary classification of breast tumors as **malignant (`M`)** or **benign (`B`)** from quantitative measurements of cell nuclei. The notebook compares **Logistic Regression**, **Perceptron**, and **Support Vector Machine (SVM)** using `pandas`, `matplotlib`, `seaborn`, and `scikit-learn`.
 
-This project was written for a university Machine Learning assignment (CPCS433, Assignment 1). The code is kept simple and readable, using basic pandas, matplotlib, seaborn and scikit-learn.
+Written for **CPCS433 - Artificial Intelligence Topics - Assignment #1**.
 
 ## Dataset
 
-- File: `breast-cancer.csv` (569 samples, 30 numeric features plus an `id` column and the `diagnosis` target)
-- Target: `diagnosis` (`M` = malignant, `B` = benign)
-- Features: quantitative metrics of cell nuclei (radius, texture, perimeter, area, smoothness, compactness, concavity, symmetry and more), given as mean, standard error and worst value
+- **File**: `breast-cancer.csv`
+- **Size**: 569 samples, 32 columns (`id`, `diagnosis`, and 30 numeric features)
+- **Class balance**: 357 benign (`B`, 62.7%), 212 malignant (`M`, 37.3%)
+- **Missing values**: 0
+- **Features**: 10 quantitative measurements of cell nuclei (radius, texture, perimeter, area, smoothness, compactness, concavity, concave points, symmetry, and fractal dimension), each reported as mean, standard error (`_se`), and worst (`_worst`) values.
 
-## What the Notebook Does
+## Notebook Workflow
 
-1. Loads the dataset with pandas
-2. **Data preprocessing**
-   - Checks for missing values
-   - Checks for outliers with the IQR method and boxplots
-   - Encodes `diagnosis` as numbers (M = 1, B = 0)
-   - Scales the features with `StandardScaler` (fitted on the training data only)
-3. Splits the data 80% train / 20% test (`random_state=42`, stratified)
-4. Trains **Logistic Regression** and **Perceptron**
-5. Trains an **SVM** and uses `GridSearchCV` to tune `C` and `kernel`
-6. Evaluates all models on the test set with `classification_report`
-7. Plots a confusion matrix (seaborn heatmap) for each model
-8. Plots the ROC curves of all three models on one graph
-9. **PCA visualizations**: reduces the features to 2D and plots the decision boundary of each model, with the two classes in different colours
+`breast-cancer-classification.ipynb` covers the following steps:
 
-## Results
+1. **Data loading & exploration**: Inspects dataset shape (`569 × 32`), column types, and class distribution with a `seaborn` countplot.
+2. **Preprocessing & outlier inspection**:
+   - Drops the `id` column and confirms zero missing values.
+   - Identifies outliers using the IQR rule (`Q1 - 1.5 * IQR` / `Q3 + 1.5 * IQR`) and boxplots (`radius_mean`, `area_mean`, `concavity_mean`). Out of 17,070 feature values, 608 are outliers across 171 rows (114 malignant, 57 benign); these are retained as genuine tumor variation rather than data errors.
+   - Encodes `diagnosis` as binary labels (`M = 1`, `B = 0`).
+3. **Train/test split & scaling**:
+   - Stratified 80/20 split (`random_state=42`): 455 training samples, 114 test samples.
+   - Fits `StandardScaler` on the training set only and transforms both splits to prevent data leakage.
+4. **Model training & hyperparameter tuning**:
+   - **Logistic Regression**: `LogisticRegression(random_state=42, max_iter=1000)` (training accuracy: `0.9868`).
+   - **Perceptron**: `Perceptron(random_state=42)` (training accuracy: `0.9780`).
+   - **SVM**: `SVC(random_state=42)` tuned via 5-fold `GridSearchCV` across `C` (`[0.1, 1, 10, 100]`) and `kernel` (`["linear", "rbf", "poly", "sigmoid"]`). Best parameters: `C=1`, `kernel="rbf"` (5-fold CV accuracy: `0.9758`).
+5. **Evaluation & visualization**:
+   - Prints `classification_report` and test accuracy for all three models.
+   - Plots confusion matrix heatmaps and counts true/false positives and negatives.
+   - Plots combined ROC curves and computes ROC AUC (`predict_proba` for Logistic Regression; `decision_function` for Perceptron and SVM).
+   - Projects scaled features to 2D via `PCA(n_components=2, random_state=42)` (capturing `63.1%` of variance: `44.6%` + `18.5%`), retrains all three models on the 2D data, and plots decision boundaries on both training and test sets.
 
-Test set of 114 samples:
+## Results (Test Set, 114 Samples)
 
-| Model | Test accuracy | AUC |
-|---|---|---|
-| Logistic Regression | 96.5% | 0.996 |
-| Perceptron | 97.4% | 0.991 |
-| **SVM** (`C=1`, `kernel='rbf'`) | **97.4%** | 0.995 |
+| Model | Test Accuracy | AUC | Malignant Precision | Malignant Recall | Mistakes (out of 114) | 2D PCA Accuracy |
+|---|---|---|---|---|---|---|
+| Logistic Regression | 0.9649 (96.5%) | 0.9960 | 0.97 | 0.93 | 4 (1 FP, 3 FN) | 0.9474 |
+| Perceptron | 0.9737 (97.4%) | 0.9911 | 0.98 | 0.95 | 3 (1 FP, 2 FN) | 0.9825 |
+| **SVM** (`C=1`, `kernel="rbf"`) | **0.9737 (97.4%)** | 0.9947 | **1.00** | 0.93 | 3 (0 FP, 3 FN) | 0.9298 |
 
-- The best SVM settings from `GridSearchCV` were `C=1` and the `rbf` kernel (5-fold cross-validation accuracy 97.6%).
-- All three models do well. The Perceptron matches the SVM's accuracy, and Logistic Regression has the highest AUC.
-- The 2D PCA plots are for visualization only. The two components cover about 63% of the variance, so the boundaries are a simplified view.
+- **Perceptron** and **SVM** tie on test accuracy (`0.9737`).
+- **Perceptron** has the highest malignant recall (`0.95`, missing 2 malignant cases).
+- **SVM** achieves `1.00` malignant precision (0 false positives), while **Logistic Regression** leads in ROC AUC (`0.9960`).
+- The 2D PCA decision-boundary plots are illustrative only, since two principal components preserve `63.1%` of total variance.
 
 ## Project Structure
 
-```
+```text
 breast-cancer-classification/
-├── breast-cancer-classification.ipynb   # Main notebook with code and outputs
-├── breast-cancer.csv                    # Dataset
-├── breast-cancer-report.pdf             # Written report (PDF)
-├── breast-cancer-report.docx            # Written report (Word)
+├── breast-cancer-classification.ipynb   # Main notebook with code, outputs, and plots
+├── breast-cancer.csv                    # Dataset (569 samples, 32 columns)
+├── CPCS433_JanaAlsaaq_Assignment1.pdf   # Written assignment report (8 pages)
 └── README.md
 ```
 
+## Tech Stack
+
+- Python 3 (notebook executed on Python 3.12.3)
+- Jupyter Notebook
+- `pandas`, `numpy`
+- `matplotlib`, `seaborn`
+- `scikit-learn`
+
 ## Getting Started
 
-### Requirements
+### 1. Clone the repository
 
-- Python 3.8 or newer
-- pandas, numpy, matplotlib, seaborn, scikit-learn, jupyter
+```bash
+git clone https://github.com/jalsaaq/breast-cancer-classification.git
+cd breast-cancer-classification
+```
 
-### Install
+### 2. Install dependencies
 
 ```bash
 pip install pandas numpy matplotlib seaborn scikit-learn jupyter
 ```
 
-### Run
+### 3. Run the notebook
 
 ```bash
 jupyter notebook breast-cancer-classification.ipynb
 ```
 
-Keep `breast-cancer.csv` in the same folder as the notebook. To use Google Colab instead, upload both files and run the notebook there.
-
-## Tools Used
-
-- Python
-- pandas
-- matplotlib and seaborn
-- scikit-learn (Logistic Regression, Perceptron, SVC, GridSearchCV, PCA, StandardScaler)
-- Jupyter Notebook
+Keep `breast-cancer.csv` in the same folder as the notebook. To run in Google Colab, upload both `breast-cancer-classification.ipynb` and `breast-cancer.csv` via the Files panel before running the cells.
 
 ## Author
 
